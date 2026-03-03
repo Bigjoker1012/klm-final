@@ -1,5 +1,259 @@
 <!DOCTYPE html>
 <html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+    <title>Справочник КЛМ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .honeycomb { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 20px; max-width: 500px; margin: 0 auto; }
+        .hex {
+            width: 100px; height: 110px; background: #fff;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            display: flex; align-items: center; justify-content: center;
+            text-align: center; font-size: 11px; font-weight: 700;
+            cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            padding: 10px; color: white; line-height: 1.2;
+        }
+        .hex:hover { transform: scale(1.05); filter: brightness(1.1); }
+        .hex:active { transform: scale(0.95); }
+        
+        /* Градиенты отделов как в Replit */
+        .bg-admin { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .bg-ved { background: linear-gradient(135deg, #065f46, #10b981); }
+        .bg-vet { background: linear-gradient(135deg, #9f1239, #fb7185); }
+        .bg-agro { background: linear-gradient(135deg, #3f6212, #84cc16); }
+        .bg-raw { background: linear-gradient(135deg, #3730a3, #6366f1); }
+        .bg-hr { background: linear-gradient(135deg, #1e40af, #60a5fa); }
+        .bg-fin { background: linear-gradient(135deg, #854d0e, #eab308); }
+        .bg-hoz { background: linear-gradient(135deg, #5b21b6, #8b5cf6); }
+
+        .btn-action { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.2s; }
+        .btn-call { background: #dcfce7; color: #166534; }
+        .btn-wa { background: #f0fdf4; color: #15803d; }
+        .btn-tg { background: #f0f9ff; color: #0369a1; }
+        .btn-mail { background: #f1f5f9; color: #475569; }
+    </style>
+</head>
+<body>
+    <div class="sticky top-0 bg-white/80 backdrop-blur-md p-4 shadow-sm z-50">
+        <h1 class="text-xl font-extrabold text-gray-900 text-center tracking-tight">КЛМ Справочник</h1>
+        <input type="text" id="searchInput" placeholder="Поиск по фамилии..." class="mt-3 w-full p-3 bg-gray-100 border-none rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+    </div>
+
+    <div id="mainGrid" class="honeycomb">
+        <div onclick="filterByDept('Администрация')" class="hex bg-admin">Администрация</div>
+        <div onclick="filterByDept('ВЭД')" class="hex bg-ved">ВЭД</div>
+        <div onclick="filterByDept('Ветпрепараты')" class="hex bg-vet">Ветпрепараты</div>
+        <div onclick="filterByDept('Агропродукты')" class="hex bg-agro">Агропродукты</div>
+        <div onclick="filterByDept('Сырье')" class="hex bg-raw">Сырье</div>
+        <div onclick="filterByDept('Кадры')" class="hex bg-hr">Кадры</div>
+        <div onclick="filterByDept('Финансы')" class="hex bg-fin">Финансы</div>
+        <div onclick="filterByDept('Хоз. служба')" class="hex bg-hoz">Хоз. служба</div>
+    </div>
+
+    <div id="resetBtn" class="hidden text-center my-4">
+        <button onclick="showAll()" class="text-blue-600 font-bold text-sm bg-blue-50 px-4 py-2 rounded-full">← Назад к отделам</button>
+    </div>
+
+    <div id="employeeList" class="max-w-md mx-auto px-4 pb-10 space-y-3"></div>
+
+    <script>
+        const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1nualyTma75WZ4eZlVuPEPMDqz94qmCx5blby-9tZCOU/export?format=csv';
+        let employees = [];
+
+        async function loadData() {
+            try {
+                const response = await fetch(SHEET_URL);
+                const data = await response.text();
+                const rows = data.split('\n').slice(1);
+                employees = rows.map(row => {
+                    const c = row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/); // Умный парсер запятых
+                    return {
+                        name: c[1]?.replace(/"/g, '').trim(),
+                        pos: c[2]?.replace(/"/g, '').trim(),
+                        dept: c[3]?.replace(/"/g, '').trim(),
+                        phone: c[5]?.replace(/"/g, '').trim(),
+                        email: c[6]?.replace(/"/g, '').trim(),
+                        photo: c[8]?.replace(/"/g, '').trim() || 'https://ui-avatars.com/api/?name=' + c[1]
+                    };
+                }).filter(e => e.name);
+                renderEmployees(employees);
+            } catch (e) { console.error("Ошибка загрузки данных"); }
+        }
+
+        function renderEmployees(list) {
+            const container = document.getElementById('employeeList');
+            container.innerHTML = list.map(e => `
+                <div class="bg-white p-4 rounded-3xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <img src="${e.photo}" class="w-16 h-16 rounded-2xl object-cover shadow-inner">
+                    <div class="flex-1">
+                        <div class="font-bold text-gray-900 leading-tight">${e.name}</div>
+                        <div class="text-[11px] text-gray-500 uppercase tracking-wider mb-2 font-semibold">${e.pos}</div>
+                        <div class="flex gap-2">
+                            <a href="tel:${e.phone}" class="btn-action btn-call">📞</a>
+                            <a href="https://wa.me/${e.phone?.replace(/\D/g,'')}" class="btn-action btn-wa">💬</a>
+                            <a href="https://t.me/${e.phone?.replace(/\+/g,'')}" class="btn-action btn-tg">✈️</a>
+                            <a href="mailto:${e.email}" class="btn-action btn-mail">✉️</a>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterByDept(dept) {
+            document.getElementById('mainGrid').classList.add('hidden');
+            document.getElementById('resetBtn').classList.remove('hidden');
+            renderEmployees(employees.filter(e => e.dept === dept));
+        }
+
+        function showAll() {
+            document.getElementById('mainGrid').classList.remove('hidden');
+            document.getElementById('resetBtn').classList.add('hidden');
+            renderEmployees(employees);
+        }
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const val = e.target.value.toLowerCase();
+            if(val) { filterByDept(''); document.getElementById('mainGrid').classList.add('hidden'); }
+            else { showAll(); }
+            renderEmployees(employees.filter(emp => emp.name.toLowerCase().includes(val)));
+        });
+
+        loadData();
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+    <title>Справочник КЛМ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .honeycomb { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 20px; max-width: 500px; margin: 0 auto; }
+        .hex {
+            width: 100px; height: 110px; background: #fff;
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            display: flex; align-items: center; justify-content: center;
+            text-align: center; font-size: 11px; font-weight: 700;
+            cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            padding: 10px; color: white; line-height: 1.2;
+        }
+        .hex:hover { transform: scale(1.05); filter: brightness(1.1); }
+        .hex:active { transform: scale(0.95); }
+        
+        /* Градиенты отделов как в Replit */
+        .bg-admin { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .bg-ved { background: linear-gradient(135deg, #065f46, #10b981); }
+        .bg-vet { background: linear-gradient(135deg, #9f1239, #fb7185); }
+        .bg-agro { background: linear-gradient(135deg, #3f6212, #84cc16); }
+        .bg-raw { background: linear-gradient(135deg, #3730a3, #6366f1); }
+        .bg-hr { background: linear-gradient(135deg, #1e40af, #60a5fa); }
+        .bg-fin { background: linear-gradient(135deg, #854d0e, #eab308); }
+        .bg-hoz { background: linear-gradient(135deg, #5b21b6, #8b5cf6); }
+
+        .btn-action { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: all 0.2s; }
+        .btn-call { background: #dcfce7; color: #166534; }
+        .btn-wa { background: #f0fdf4; color: #15803d; }
+        .btn-tg { background: #f0f9ff; color: #0369a1; }
+        .btn-mail { background: #f1f5f9; color: #475569; }
+    </style>
+</head>
+<body>
+    <div class="sticky top-0 bg-white/80 backdrop-blur-md p-4 shadow-sm z-50">
+        <h1 class="text-xl font-extrabold text-gray-900 text-center tracking-tight">КЛМ Справочник</h1>
+        <input type="text" id="searchInput" placeholder="Поиск по фамилии..." class="mt-3 w-full p-3 bg-gray-100 border-none rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+    </div>
+
+    <div id="mainGrid" class="honeycomb">
+        <div onclick="filterByDept('Администрация')" class="hex bg-admin">Администрация</div>
+        <div onclick="filterByDept('ВЭД')" class="hex bg-ved">ВЭД</div>
+        <div onclick="filterByDept('Ветпрепараты')" class="hex bg-vet">Ветпрепараты</div>
+        <div onclick="filterByDept('Агропродукты')" class="hex bg-agro">Агропродукты</div>
+        <div onclick="filterByDept('Сырье')" class="hex bg-raw">Сырье</div>
+        <div onclick="filterByDept('Кадры')" class="hex bg-hr">Кадры</div>
+        <div onclick="filterByDept('Финансы')" class="hex bg-fin">Финансы</div>
+        <div onclick="filterByDept('Хоз. служба')" class="hex bg-hoz">Хоз. служба</div>
+    </div>
+
+    <div id="resetBtn" class="hidden text-center my-4">
+        <button onclick="showAll()" class="text-blue-600 font-bold text-sm bg-blue-50 px-4 py-2 rounded-full">← Назад к отделам</button>
+    </div>
+
+    <div id="employeeList" class="max-w-md mx-auto px-4 pb-10 space-y-3"></div>
+
+    <script>
+        const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1nualyTma75WZ4eZlVuPEPMDqz94qmCx5blby-9tZCOU/export?format=csv';
+        let employees = [];
+
+        async function loadData() {
+            try {
+                const response = await fetch(SHEET_URL);
+                const data = await response.text();
+                const rows = data.split('\n').slice(1);
+                employees = rows.map(row => {
+                    const c = row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/); // Умный парсер запятых
+                    return {
+                        name: c[1]?.replace(/"/g, '').trim(),
+                        pos: c[2]?.replace(/"/g, '').trim(),
+                        dept: c[3]?.replace(/"/g, '').trim(),
+                        phone: c[5]?.replace(/"/g, '').trim(),
+                        email: c[6]?.replace(/"/g, '').trim(),
+                        photo: c[8]?.replace(/"/g, '').trim() || 'https://ui-avatars.com/api/?name=' + c[1]
+                    };
+                }).filter(e => e.name);
+                renderEmployees(employees);
+            } catch (e) { console.error("Ошибка загрузки данных"); }
+        }
+
+        function renderEmployees(list) {
+            const container = document.getElementById('employeeList');
+            container.innerHTML = list.map(e => `
+                <div class="bg-white p-4 rounded-3xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <img src="${e.photo}" class="w-16 h-16 rounded-2xl object-cover shadow-inner">
+                    <div class="flex-1">
+                        <div class="font-bold text-gray-900 leading-tight">${e.name}</div>
+                        <div class="text-[11px] text-gray-500 uppercase tracking-wider mb-2 font-semibold">${e.pos}</div>
+                        <div class="flex gap-2">
+                            <a href="tel:${e.phone}" class="btn-action btn-call">📞</a>
+                            <a href="https://wa.me/${e.phone?.replace(/\D/g,'')}" class="btn-action btn-wa">💬</a>
+                            <a href="https://t.me/${e.phone?.replace(/\+/g,'')}" class="btn-action btn-tg">✈️</a>
+                            <a href="mailto:${e.email}" class="btn-action btn-mail">✉️</a>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterByDept(dept) {
+            document.getElementById('mainGrid').classList.add('hidden');
+            document.getElementById('resetBtn').classList.remove('hidden');
+            renderEmployees(employees.filter(e => e.dept === dept));
+        }
+
+        function showAll() {
+            document.getElementById('mainGrid').classList.remove('hidden');
+            document.getElementById('resetBtn').classList.add('hidden');
+            renderEmployees(employees);
+        }
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const val = e.target.value.toLowerCase();
+            if(val) { filterByDept(''); document.getElementById('mainGrid').classList.add('hidden'); }
+            else { showAll(); }
+            renderEmployees(employees.filter(emp => emp.name.toLowerCase().includes(val)));
+        });
+
+        loadData();
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
